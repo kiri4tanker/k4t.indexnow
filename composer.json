@@ -1,0 +1,23 @@
+{
+    "name": "kiri4tanker/k4t.indexnow",
+    "description": "Уведомления IndexNow об изменениях страниц инфоблоков 1С-Битрикс",
+    "type": "bitrix-d7-module",
+    "keywords": ["bitrix", "indexnow", "seo"],
+    "require": {
+        "php": "^8.2",
+        "composer/installers": "^2.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "composer/installers": true
+        }
+    },
+    "support": {
+        "issues": "https://github.com/kiri4tanker/k4t.indexnow/issues",
+        "source": "https://github.com/kiri4tanker/k4t.indexnow"
+    },
+    "scripts": {
+        "lint": "find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l",
+        "test": "@php tests/indexnowclient_test.php"
+    }
+}
