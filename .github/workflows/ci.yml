@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  schedule:
+    - cron: '23 6 * * 1'
 
 permissions:
   contents: read
@@ -22,5 +24,9 @@ jobs:
           tools: composer:v2
           coverage: none
       - run: composer validate --strict
+      - name: Resolve dependencies for audit
+        run: composer update --no-install --no-plugins --no-scripts --no-audit --no-interaction
+      - name: Audit Composer dependencies
+        run: composer audit --locked --no-interaction
       - run: composer lint
       - run: composer test
