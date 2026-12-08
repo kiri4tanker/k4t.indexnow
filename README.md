@@ -11,7 +11,7 @@
 
 ## Установка через Composer
 
-Пакет готовится к публикации на Packagist. Для проверки текущей версии используйте репозиторий GitHub.
+Пакет доступен на [Packagist](https://packagist.org/packages/kiri4tanker/k4t.indexnow).
 Добавьте в корневой `composer.json` сайта:
 
 ```json
@@ -33,8 +33,7 @@
 Если уже настроено общее правило для модулей Битрикса, поместите правило для `k4t.indexnow` перед ним.
 
 ```bash
-composer config repositories.k4t-indexnow vcs https://github.com/kiri4tanker/k4t.indexnow.git
-composer require kiri4tanker/k4t.indexnow:dev-main
+composer require kiri4tanker/k4t.indexnow
 ```
 
 При ручной установке скопируйте содержимое репозитория в `local/modules/k4t.indexnow/`.
