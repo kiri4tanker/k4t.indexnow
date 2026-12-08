@@ -1,5 +1,10 @@
 # K4T IndexNow
 
+[![Packagist](https://img.shields.io/packagist/v/kiri4tanker/k4t.indexnow?logo=packagist&label=Packagist)](https://packagist.org/packages/kiri4tanker/k4t.indexnow)
+[![CI](https://github.com/kiri4tanker/k4t.indexnow/actions/workflows/ci.yml/badge.svg)](https://github.com/kiri4tanker/k4t.indexnow/actions/workflows/ci.yml)
+[![License](https://img.shields.io/packagist/l/kiri4tanker/k4t.indexnow)](https://packagist.org/packages/kiri4tanker/k4t.indexnow)
+[![Security Policy](https://img.shields.io/badge/security-policy-brightgreen)](SECURITY.md)
+
 Модуль ставит URL изменённых элементов и разделов выбранных инфоблоков в очередь.
 Агент каждые 10 минут отправляет URL в Яндекс по протоколу IndexNow: по умолчанию до 1000 URL, в настройках — до 10 000. Ответ `202` не удаляет URL из очереди: ключ ожидает проверки, отправка будет повторена.
 
