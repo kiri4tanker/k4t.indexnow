@@ -21,6 +21,6 @@ jobs:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
-      - run: composer validate
+      - run: composer validate --strict
       - run: composer lint
       - run: composer test

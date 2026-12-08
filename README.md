@@ -60,7 +60,7 @@ composer require kiri4tanker/k4t.indexnow
 ## Проверки для разработки
 
 ```bash
-composer validate
+composer validate --strict
 composer lint
 composer test
 ```

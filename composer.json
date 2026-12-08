@@ -2,6 +2,7 @@
     "name": "kiri4tanker/k4t.indexnow",
     "description": "Уведомления IndexNow об изменениях страниц инфоблоков 1С-Битрикс",
     "type": "bitrix-d7-module",
+    "license": "MIT",
     "keywords": ["bitrix", "indexnow", "seo"],
     "require": {
         "php": "^8.2",
