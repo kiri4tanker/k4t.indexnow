@@ -19,6 +19,9 @@
     },
     "scripts": {
         "lint": "find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l",
-        "test": "@php tests/indexnowclient_test.php"
+        "test": [
+            "@php tests/indexnowclient_test.php",
+            "@php tests/agent_test.php"
+        ]
     }
 }

@@ -3,7 +3,6 @@
 namespace K4t\Indexnow;
 
 use Bitrix\Main\Application;
-use Bitrix\Main\ORM\Query\Query;
 use Bitrix\Main\Type\DateTime;
 
 final class Backfill
@@ -43,37 +42,25 @@ final class Backfill
 	public static function start(array $iblockIds): int
 	{
 		self::ensureTable();
-		$iblockIds = array_unique(array_filter(array_map('intval', $iblockIds)));
-		if ($iblockIds === []) {
-			return 0;
-		}
-
-		foreach (self::getTasks() as $task) {
-			if (!in_array($task['IBLOCK_ID'], $iblockIds, true)) {
-				BackfillTable::delete($task['IBLOCK_ID']);
+		$iblockIds = array_unique(array_filter(array_map('intval', $iblockIds), static fn(int $id): bool => $id > 0));
+		$connection = Application::getConnection();
+		$connection->startTransaction();
+		try {
+			$connection->queryExecute('DELETE FROM b_k4t_indexnow_backfill');
+			if ($iblockIds !== []) {
+				$rows = array_map(static fn(int $id): array => ['IBLOCK_ID' => $id], $iblockIds);
+				$result = BackfillTable::addMulti(array_values($rows), true);
+				if (!$result->isSuccess()) {
+					throw new \RuntimeException(implode('; ', $result->getErrorMessages()));
+				}
 			}
+			$connection->commitTransaction();
+		} catch (\Throwable $exception) {
+			$connection->rollbackTransaction();
+			throw $exception;
 		}
 
-		$count = 0;
-		foreach ($iblockIds as $iblockId) {
-			$existing = BackfillTable::getByPrimary($iblockId)->fetch();
-			$fields = [
-				'ELEMENT_CURSOR' => 0,
-				'SECTION_CURSOR' => 0,
-				'ELEMENTS_DONE' => 'N',
-				'SECTIONS_DONE' => 'N',
-				'UPDATED_AT' => new DateTime(),
-			];
-
-			if ($existing) {
-				BackfillTable::update($iblockId, $fields);
-			} else {
-				BackfillTable::add(['IBLOCK_ID' => $iblockId] + $fields);
-			}
-			$count++;
-		}
-
-		return $count;
+		return count($iblockIds);
 	}
 
 	/** @return array<int, array{IBLOCK_ID:int, ELEMENT_CURSOR:int, SECTION_CURSOR:int, ELEMENTS_DONE:string, SECTIONS_DONE:string, UPDATED_AT:string}> */
@@ -101,39 +88,34 @@ final class Backfill
 	public static function processStep(): void
 	{
 		self::ensureTable();
-		$pending = Query::filter()
-			->logic('or')
-			->where('ELEMENTS_DONE', 'N')
-			->where('SECTIONS_DONE', 'N');
-
-		$task = BackfillTable::query()
-			->setSelect(['IBLOCK_ID', 'ELEMENT_CURSOR', 'SECTION_CURSOR', 'ELEMENTS_DONE', 'SECTIONS_DONE'])
-			->where($pending)
-			->setOrder(['UPDATED_AT' => 'ASC'])
-			->setLimit(1)
-			->fetch();
-
-		if (!$task) {
-			return;
+		$connection = Application::getConnection();
+		$pool = Application::getInstance()->getConnectionPool();
+		$connection->startTransaction();
+		$pool->useMasterOnly(true);
+		try {
+			// A restart waits for this chunk to commit before resetting the cursors.
+			$task = $connection->query(
+				"SELECT * FROM b_k4t_indexnow_backfill WHERE ELEMENTS_DONE = 'N' OR SECTIONS_DONE = 'N' "
+				. 'ORDER BY UPDATED_AT, IBLOCK_ID LIMIT 1 FOR UPDATE'
+			)->fetch();
+			if ($task) {
+				$iblockId = (int)$task['IBLOCK_ID'];
+				if ($task['ELEMENTS_DONE'] === 'N') {
+					self::processElements($iblockId, (int)$task['ELEMENT_CURSOR']);
+				} else {
+					self::processSections($iblockId, (int)$task['SECTION_CURSOR']);
+				}
+			}
+			$connection->commitTransaction();
+		} catch (\Throwable $exception) {
+			$connection->rollbackTransaction();
+			throw $exception;
+		} finally {
+			$pool->useMasterOnly(false);
 		}
-
-		$iblockId = (int)$task['IBLOCK_ID'];
-		if ($task['ELEMENTS_DONE'] !== 'Y' && !self::processElements($iblockId, (int)$task['ELEMENT_CURSOR'])) {
-			return;
-		}
-
-		if ($task['SECTIONS_DONE'] !== 'Y' && !self::processSections($iblockId, (int)$task['SECTION_CURSOR'])) {
-			return;
-		}
-
-		BackfillTable::update($iblockId, [
-			'ELEMENTS_DONE' => 'Y',
-			'SECTIONS_DONE' => 'Y',
-			'UPDATED_AT' => new DateTime(),
-		]);
 	}
 
-	private static function processElements(int $iblockId, int $cursor): bool
+	private static function processElements(int $iblockId, int $cursor): void
 	{
 		$result = \CIBlockElement::GetList(
 			['ID' => 'ASC'],
@@ -144,23 +126,19 @@ final class Backfill
 		);
 		$lastId = $cursor;
 		$count = 0;
-		while ($row = $result->GetNext()) {
+		while ($row = $result->GetNext(false, false)) {
 			UrlBuilder::queuePathForIblock($iblockId, (string)$row['DETAIL_PAGE_URL']);
 			$lastId = (int)$row['ID'];
 			$count++;
 		}
 
-		$done = $count < self::CHUNK_SIZE;
-		BackfillTable::update($iblockId, [
+		self::saveProgress($iblockId, [
 			'ELEMENT_CURSOR' => $lastId,
-			'ELEMENTS_DONE' => $done ? 'Y' : 'N',
-			'UPDATED_AT' => new DateTime(),
+			'ELEMENTS_DONE' => $count < self::CHUNK_SIZE ? 'Y' : 'N',
 		]);
-
-		return $done;
 	}
 
-	private static function processSections(int $iblockId, int $cursor): bool
+	private static function processSections(int $iblockId, int $cursor): void
 	{
 		$result = \CIBlockSection::GetList(
 			['ID' => 'ASC'],
@@ -171,19 +149,23 @@ final class Backfill
 		);
 		$lastId = $cursor;
 		$count = 0;
-		while ($row = $result->GetNext()) {
+		while ($row = $result->GetNext(false, false)) {
 			UrlBuilder::queuePathForIblock($iblockId, (string)$row['SECTION_PAGE_URL']);
 			$lastId = (int)$row['ID'];
 			$count++;
 		}
 
-		$done = $count < self::CHUNK_SIZE;
-		BackfillTable::update($iblockId, [
+		self::saveProgress($iblockId, [
 			'SECTION_CURSOR' => $lastId,
-			'SECTIONS_DONE' => $done ? 'Y' : 'N',
-			'UPDATED_AT' => new DateTime(),
+			'SECTIONS_DONE' => $count < self::CHUNK_SIZE ? 'Y' : 'N',
 		]);
+	}
 
-		return $done;
+	private static function saveProgress(int $iblockId, array $fields): void
+	{
+		$result = BackfillTable::update($iblockId, $fields + ['UPDATED_AT' => new DateTime()]);
+		if (!$result->isSuccess()) {
+			throw new \RuntimeException(implode('; ', $result->getErrorMessages()));
+		}
 	}
 }

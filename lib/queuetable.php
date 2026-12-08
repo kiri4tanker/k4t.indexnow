@@ -41,6 +41,11 @@ final class QueueTable extends DataManager
 			(new DatetimeField('UPDATED_AT'))
 				->configureRequired()
 				->configureDefaultValueNow(),
+			(new DatetimeField('NEXT_ATTEMPT_AT'))
+				->configureNullable(),
+			(new IntegerField('BATCH_LIMIT'))
+				->configureRequired()
+				->configureDefaultValue(10000),
 			(new TextField('LAST_ERROR'))
 				->configureNullable(),
 		];

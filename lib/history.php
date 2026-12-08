@@ -3,10 +3,12 @@
 namespace K4t\Indexnow;
 
 use Bitrix\Main\Application;
+use Bitrix\Main\DB\SqlExpression;
 
 final class History
 {
 	private const RECENT_LIMIT = 100;
+	private const PRUNE_LIMIT = 20000;
 
 	private function __construct()
 	{
@@ -66,6 +68,25 @@ final class History
 				static fn(\Bitrix\Main\Error $error): string => $error->getMessage(),
 				$result->getErrors()
 			)));
+		}
+	}
+
+	public static function prune(): void
+	{
+		self::ensureTable();
+		$connection = Application::getConnection();
+		$oldestRetained = $connection->query(
+			'SELECT ID FROM b_k4t_indexnow_history ORDER BY ID DESC',
+			self::RECENT_LIMIT - 1,
+			1
+		)->fetch();
+		if ($oldestRetained) {
+			$query = new SqlExpression(
+				'DELETE FROM b_k4t_indexnow_history WHERE ID < ?i ORDER BY ID LIMIT ?i',
+				(int)$oldestRetained['ID'],
+				self::PRUNE_LIMIT
+			);
+			$connection->queryExecute($query->compile());
 		}
 	}
 

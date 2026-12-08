@@ -12,7 +12,7 @@ final class UrlBuilder
 	{
 		$element = \CIBlockElement::GetList(
 			[], ['=ID' => $elementId, 'CHECK_PERMISSIONS' => 'N'], false, false, ['ID', 'IBLOCK_ID', 'DETAIL_PAGE_URL']
-		)->GetNext();
+		)->GetNext(false, false);
 
 		if (!$element || !Config::isTrackedIblock((int)$element['IBLOCK_ID'])) {
 			return;
@@ -25,7 +25,7 @@ final class UrlBuilder
 	{
 		$section = \CIBlockSection::GetList(
 			[], ['=ID' => $sectionId, 'CHECK_PERMISSIONS' => 'N'], false, ['ID', 'IBLOCK_ID', 'SECTION_PAGE_URL']
-		)->GetNext();
+		)->GetNext(false, false);
 
 		if (!$section || !Config::isTrackedIblock((int)$section['IBLOCK_ID'])) {
 			return;

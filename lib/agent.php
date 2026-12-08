@@ -2,10 +2,13 @@
 
 namespace K4t\Indexnow;
 
+use Bitrix\Main\Loader;
+
 final class Agent
 {
 	private const NAME = '\\K4t\\Indexnow\\Agent::run();';
 	private const INTERVAL = 600;
+	private const SPLIT_REQUEST_LIMIT = 8;
 
 	private function __construct()
 	{
@@ -46,7 +49,11 @@ final class Agent
 	{
 		// Массовый обход — отдельная задача: он должен сохранять курсор,
 		// даже когда отправка IndexNow временно выключена в настройках.
-		Backfill::processStep();
+		if (Loader::includeModule('iblock')) {
+			Backfill::processStep();
+		} else {
+			\AddMessage2Log('Для массового обхода IndexNow требуется модуль iblock.', Config::MODULE_ID);
+		}
 
 		if (!Config::isActive()) {
 			return self::NAME;
@@ -54,29 +61,52 @@ final class Agent
 
 		$bySite = [];
 		foreach (Queue::getBatch(Config::getBatchSize()) as $row) {
-			$bySite[$row['SITE_ID']][] = $row;
+			$bySite[$row['SITE_ID']][$row['BATCH_LIMIT']][] = $row;
 		}
 
 		$client = new IndexnowClient();
-		foreach ($bySite as $siteId => $rows) {
-			$urls = array_column($rows, 'URL');
-			$ids = array_column($rows, 'ID');
-			$result = $client->submit($siteId, $urls);
-
-			if ($result->isSuccess()) {
-				$data = $result->getData();
-				History::recordAccepted($rows, (int)($data['status'] ?? 200));
-				Queue::acknowledge($ids);
-				continue;
+		$remainingSplits = self::SPLIT_REQUEST_LIMIT;
+		foreach ($bySite as $siteId => $groups) {
+			foreach ($groups as $rows) {
+				self::send($client, (string)$siteId, $rows, $remainingSplits);
 			}
-
-			$messages = array_map(
-				static fn(\Bitrix\Main\Error $error): string => $error->getMessage(),
-				$result->getErrors()
-			);
-			Queue::fail($ids, implode('; ', $messages));
 		}
 
+		History::prune();
 		return self::NAME;
+	}
+
+	/** @param array<int, array{ID:int, URL:string, SITE_ID:string, BATCH_LIMIT:int}> $rows */
+	private static function send(IndexnowClient $client, string $siteId, array $rows, int &$remainingSplits): void
+	{
+		$result = $client->submit($siteId, array_column($rows, 'URL'));
+		$ids = array_column($rows, 'ID');
+		$status = (int)($result->getData()['status'] ?? 0);
+		if ($result->isSuccess()) {
+			History::recordAccepted($rows, $status);
+			Queue::acknowledge($ids);
+			return;
+		}
+
+		if ($status === IndexnowClient::UNPROCESSABLE_STATUS && count($rows) > 1 && $remainingSplits >= 2) {
+			$remainingSplits -= 2;
+			$middle = intdiv(count($rows), 2);
+			self::send($client, $siteId, array_slice($rows, 0, $middle), $remainingSplits);
+			self::send($client, $siteId, array_slice($rows, $middle), $remainingSplits);
+			return;
+		}
+
+		$error = implode('; ', $result->getErrorMessages());
+		if ($status === IndexnowClient::UNPROCESSABLE_STATUS) {
+			Queue::fail($ids, $error, count($rows) === 1 ? null : self::INTERVAL, max(1, intdiv(count($rows), 2)));
+			return;
+		}
+
+		$retryDelay = match ($status) {
+			400, 403, 405 => 3600,
+			429 => 1800,
+			default => self::INTERVAL,
+		};
+		Queue::fail($ids, $error, $retryDelay);
 	}
 }

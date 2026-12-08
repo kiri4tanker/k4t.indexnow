@@ -10,12 +10,13 @@ use Bitrix\Main\Web\Json;
 final class IndexnowClient
 {
 	private const ENDPOINT = 'https://yandex.com/indexnow';
+	public const UNPROCESSABLE_STATUS = 422;
 
 	public function submit(string $siteId, array $urls): Result
 	{
 		$result = new Result();
 		$host = SiteResolver::getHost($siteId);
-		$key = KeyManager::ensure();
+		$key = $host === null ? null : KeyManager::ensure($siteId);
 
 		if ($host === null || $key === null || $urls === []) {
 			return $result->addError(new Error('Не удалось определить домен сайта или создать ключ IndexNow.'));
@@ -41,6 +42,7 @@ final class IndexnowClient
 		}
 
 		$status = $http->getStatus();
+		$result->setData(['status' => $status]);
 		if ($status === 202) {
 			return $result->addError(new Error('IndexNow вернул HTTP 202: ключ ожидает проверки. URL останутся в очереди для повторной отправки.'));
 		}
@@ -49,7 +51,7 @@ final class IndexnowClient
 			return $result->addError(new Error('IndexNow вернул HTTP ' . $status . ': ' . self::shorten($response)));
 		}
 
-		return $result->setData(['status' => $status]);
+		return $result;
 	}
 
 	public static function isAcceptedStatus(int $status): bool
