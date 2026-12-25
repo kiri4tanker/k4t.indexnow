@@ -11,7 +11,7 @@ final class UrlBuilder
 	public static function queueElement(int $elementId): void
 	{
 		$element = \CIBlockElement::GetList(
-			[], ['=ID' => $elementId, 'CHECK_PERMISSIONS' => 'N'], false, false, ['ID', 'IBLOCK_ID', 'DETAIL_PAGE_URL']
+			[], ['=ID' => $elementId, 'ACTIVE' => 'Y', 'CHECK_PERMISSIONS' => 'N'], false, false, ['ID', 'IBLOCK_ID', 'DETAIL_PAGE_URL']
 		)->GetNext(false, false);
 
 		if (!$element || !Config::isTrackedIblock((int)$element['IBLOCK_ID'])) {
@@ -24,7 +24,7 @@ final class UrlBuilder
 	public static function queueSection(int $sectionId): void
 	{
 		$section = \CIBlockSection::GetList(
-			[], ['=ID' => $sectionId, 'CHECK_PERMISSIONS' => 'N'], false, ['ID', 'IBLOCK_ID', 'SECTION_PAGE_URL']
+			[], ['=ID' => $sectionId, 'ACTIVE' => 'Y', 'CHECK_PERMISSIONS' => 'N'], false, ['ID', 'IBLOCK_ID', 'SECTION_PAGE_URL']
 		)->GetNext(false, false);
 
 		if (!$section || !Config::isTrackedIblock((int)$section['IBLOCK_ID'])) {

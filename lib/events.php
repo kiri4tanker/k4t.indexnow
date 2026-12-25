@@ -2,6 +2,8 @@
 
 namespace K4t\Indexnow;
 
+use Bitrix\Main\EventManager;
+
 final class Events
 {
 	private function __construct()
@@ -13,17 +15,44 @@ final class Events
 	{
 		return [
 			['OnAfterIBlockElementAdd', 'onAfterIBlockElementAdd'],
+			['OnBeforeIBlockElementUpdate', 'onBeforeIBlockElementUpdate'],
 			['OnAfterIBlockElementUpdate', 'onAfterIBlockElementUpdate'],
 			['OnBeforeIBlockElementDelete', 'onBeforeIBlockElementDelete'],
 			['OnAfterIBlockSectionAdd', 'onAfterIBlockSectionAdd'],
+			['OnBeforeIBlockSectionUpdate', 'onBeforeIBlockSectionUpdate'],
 			['OnAfterIBlockSectionUpdate', 'onAfterIBlockSectionUpdate'],
 			['OnBeforeIBlockSectionDelete', 'onBeforeIBlockSectionDelete'],
 		];
 	}
 
+	public static function ensureRegistered(): void
+	{
+		$eventManager = EventManager::getInstance();
+
+		foreach (self::bindings() as [$eventName, $method]) {
+			if ($eventManager->findEventHandlers('iblock', $eventName, [Config::MODULE_ID]) !== []) {
+				continue;
+			}
+
+			$eventManager->registerEventHandlerCompatible(
+				'iblock',
+				$eventName,
+				Config::MODULE_ID,
+				'\\K4t\\Indexnow\\Events',
+				$method
+			);
+		}
+	}
+
 	public static function onAfterIBlockElementAdd(&$fields): void
 	{
 		self::queueEntity((int)($fields['ID'] ?? 0), (bool)($fields['RESULT'] ?? true), true);
+	}
+
+	// the previous URL and activity are only available before the update
+	public static function onBeforeIBlockElementUpdate(&$fields): void
+	{
+		self::queueEntity((int)($fields['ID'] ?? 0), true, true);
 	}
 
 	public static function onAfterIBlockElementUpdate(&$fields): void
@@ -39,6 +68,11 @@ final class Events
 	public static function onAfterIBlockSectionAdd(&$fields): void
 	{
 		self::queueEntity((int)($fields['ID'] ?? 0), (bool)($fields['RESULT'] ?? true), false);
+	}
+
+	public static function onBeforeIBlockSectionUpdate(&$fields): void
+	{
+		self::queueEntity((int)($fields['ID'] ?? 0), true, false);
 	}
 
 	public static function onAfterIBlockSectionUpdate(&$fields): void

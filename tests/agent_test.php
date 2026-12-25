@@ -23,6 +23,11 @@ namespace K4t\Indexnow {
 		}
 	}
 
+	final class Events
+	{
+		public static function ensureRegistered(): void {}
+	}
+
 	final class Config
 	{
 		public static function isActive(): bool

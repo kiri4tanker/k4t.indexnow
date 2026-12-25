@@ -81,17 +81,7 @@ class k4t_indexnow extends CModule
 
 	public function installEvents(): void
 	{
-		$eventManager = EventManager::getInstance();
-
-		foreach (\K4t\Indexnow\Events::bindings() as [$eventName, $method]) {
-			$eventManager->registerEventHandlerCompatible(
-				'iblock',
-				$eventName,
-				self::MODULE_ID,
-				'\\K4t\\Indexnow\\Events',
-				$method
-			);
-		}
+		\K4t\Indexnow\Events::ensureRegistered();
 	}
 
 	public function uninstallEvents(): void

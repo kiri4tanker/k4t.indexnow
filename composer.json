@@ -22,6 +22,7 @@
         "test": [
             "@php tests/indexnowclient_test.php",
             "@php tests/agent_test.php",
+            "@php tests/events_test.php",
             "@php tests/queue_test.php"
         ]
     }

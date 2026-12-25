@@ -6,6 +6,7 @@ use Bitrix\Main\Loader;
 use K4t\Indexnow\Agent;
 use K4t\Indexnow\Backfill;
 use K4t\Indexnow\Config;
+use K4t\Indexnow\Events;
 use K4t\Indexnow\History;
 use K4t\Indexnow\KeyManager;
 use K4t\Indexnow\Queue;
@@ -55,6 +56,7 @@ while ($iblock = $iblockResult->Fetch()) {
 $selectedCount = count(array_intersect($selectedIds, array_column($iblocks, 'ID')));
 $keyFile = KeyManager::getFileName();
 Agent::ensureSchedule();
+Events::ensureRegistered();
 $queueStatus = Queue::getStatus();
 $recentErrors = Queue::getRecentErrors();
 $recentAccepted = History::getRecentAccepted();

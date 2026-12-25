@@ -47,6 +47,8 @@ final class Agent
 
 	public static function run(): string
 	{
+		Events::ensureRegistered();
+
 		// Массовый обход — отдельная задача: он должен сохранять курсор,
 		// даже когда отправка IndexNow временно выключена в настройках.
 		if (Loader::includeModule('iblock')) {
