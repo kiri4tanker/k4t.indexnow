@@ -36,7 +36,7 @@ namespace {
 			return new class($found ? $row : false) {
 				public function __construct(private array|false $row) {}
 
-				public function GetNext(): array|false
+				public function Fetch(): array|false
 				{
 					return $this->row;
 				}
@@ -51,10 +51,17 @@ namespace {
 
 	final class CIBlock
 	{
+		public static array $sites = [['SITE_ID' => 's1', 'DIR' => '/', 'SERVER_NAME' => 'example.test']];
+
+		public static function ReplaceDetailUrl(string $url, array $row, bool $serverName, string $type): string
+		{
+			return str_replace('#SITE_DIR#', $row['LANG_DIR'], $url);
+		}
+
 		public static function GetSite(int $iblockId): object
 		{
-			return new class {
-				private array $sites = [['SITE_ID' => 's1']];
+			return new class(self::$sites) {
+				public function __construct(private array $sites) {}
 
 				public function Fetch(): array|false
 				{
@@ -130,8 +137,9 @@ namespace K4t\Indexnow {
 				'ID' => 1,
 				'IBLOCK_ID' => 1,
 				'ACTIVE' => $active,
-				'DETAIL_PAGE_URL' => "/$code/",
-				'SECTION_PAGE_URL' => "/$code/",
+				'LANG_DIR' => '/',
+				'DETAIL_PAGE_URL' => "#SITE_DIR#$code/",
+				'SECTION_PAGE_URL' => "#SITE_DIR#$code/",
 			];
 		};
 		$check = static function (string $case, array $expected) use ($type): void {
@@ -156,6 +164,12 @@ namespace K4t\Indexnow {
 			Events::{"onBeforeIBlock{$type}Delete"}(1);
 			$check("deleting with ACTIVE=$active", $expected);
 		}
+
+		$sites = \CIBlock::$sites;
+		\CIBlock::$sites[] = ['SITE_ID' => 's2', 'DIR' => '/en/', 'SERVER_NAME' => 'example.test'];
+		$fire("onAfterIBlock{$type}Add");
+		$check('adding on two sites', ['/old/', '/en/old/']);
+		\CIBlock::$sites = $sites;
 	}
 
 	echo "IndexNow events OK\n";

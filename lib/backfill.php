@@ -122,12 +122,12 @@ final class Backfill
 			['IBLOCK_ID' => $iblockId, '>ID' => $cursor, 'ACTIVE' => 'Y', 'CHECK_PERMISSIONS' => 'N'],
 			false,
 			['nTopCount' => self::CHUNK_SIZE],
-			['ID', 'DETAIL_PAGE_URL']
+			['ID', 'IBLOCK_ID', 'DETAIL_PAGE_URL']
 		);
 		$lastId = $cursor;
 		$count = 0;
-		while ($row = $result->GetNext(false, false)) {
-			UrlBuilder::queuePathForIblock($iblockId, (string)$row['DETAIL_PAGE_URL']);
+		while ($row = $result->Fetch()) {
+			UrlBuilder::queuePage($row, (string)$row['DETAIL_PAGE_URL'], 'E');
 			$lastId = (int)$row['ID'];
 			$count++;
 		}
@@ -144,13 +144,13 @@ final class Backfill
 			['ID' => 'ASC'],
 			['IBLOCK_ID' => $iblockId, '>ID' => $cursor, 'ACTIVE' => 'Y', 'CHECK_PERMISSIONS' => 'N'],
 			false,
-			['ID', 'SECTION_PAGE_URL'],
+			['ID', 'IBLOCK_ID', 'SECTION_PAGE_URL'],
 			['nTopCount' => self::CHUNK_SIZE]
 		);
 		$lastId = $cursor;
 		$count = 0;
-		while ($row = $result->GetNext(false, false)) {
-			UrlBuilder::queuePathForIblock($iblockId, (string)$row['SECTION_PAGE_URL']);
+		while ($row = $result->Fetch()) {
+			UrlBuilder::queuePage($row, (string)$row['SECTION_PAGE_URL'], 'S');
 			$lastId = (int)$row['ID'];
 			$count++;
 		}
