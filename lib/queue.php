@@ -185,8 +185,9 @@ final class Queue
 			return;
 		}
 
-		$query = new SqlExpression('DELETE FROM b_k4t_indexnow_queue WHERE ID IN (?@)', $ids);
-		Application::getConnection()->queryExecute($query->compile());
+		Application::getConnection()->queryExecute(
+			'DELETE FROM b_k4t_indexnow_queue WHERE ID IN (' . implode(',', array_map('intval', $ids)) . ')'
+		);
 	}
 
 	/** @param int[] $ids */
@@ -199,11 +200,10 @@ final class Queue
 		$query = new SqlExpression(
 			'UPDATE b_k4t_indexnow_queue SET ATTEMPTS = ATTEMPTS + 1, UPDATED_AT = CURRENT_TIMESTAMP, '
 			. 'LAST_ERROR = ?s, NEXT_ATTEMPT_AT = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL ?i SECOND), '
-			. 'BATCH_LIMIT = LEAST(BATCH_LIMIT, ?i) WHERE ID IN (?@)',
+			. 'BATCH_LIMIT = LEAST(BATCH_LIMIT, ?i) WHERE ID IN (' . implode(',', array_map('intval', $ids)) . ')',
 			$error,
 			$retryDelay,
-			$batchLimit,
-			$ids
+			$batchLimit
 		);
 		Application::getConnection()->queryExecute($query->compile());
 	}
